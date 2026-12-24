@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agent Master Pro</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#4f46e5">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Noto+Sans+Myanmar:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans Myanmar','Inter',sans-serif; letter-spacing:normal; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .grid-num { aspect-ratio: 1/1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 12px; transition: all 0.2s; border: 1px solid #e2e8f0; cursor: pointer; }
+        .limit-over { background-color: #ef4444 !important; color: white !important; border-color: #b91c1c !important; animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.8; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <div id="auth-screen" class="fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center p-4 sm:p-6">
+        <div class="bg-white w-full max-w-sm rounded-[3rem] p-8 sm:p-10 shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-indigo-600 rounded-3xl mx-auto mb-4 flex items-center justify-center shadow-lg"><i class="fa-solid fa-shield-halved text-4xl text-white"></i></div>
+                <h1 class="text-2xl font-black text-slate-800 uppercase tracking-tighter">Agent Pro</h1>
+                <p class="text-slate-400 text-[10px] font-bold uppercase mt-2 tracking-widest">Security Login</p>
+                <p id="device-id-display" class="text-indigo-400 bg-indigo-50 px-3 py-1 rounded-full text-[9px] font-black mt-3 inline-block"></p>
+            </div>
+            <div class="space-y-4">
+                <input id="login-user" type="text" placeholder="Username (e.g., boss)" class="w-full bg-slate-50 border-2 border-slate-100 p-4 rounded-2xl font-black outline-none focus:border-indigo-500 transition-colors">
+                <input id="login-pass" type="password" placeholder="Password" class="w-full bg-slate-50 border-2 border-slate-100 p-4 rounded-2xl font-black outline-none focus:border-indigo-500 transition-colors">
+                <button id="login-btn" onclick="performLogin()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-2xl font-black shadow-lg active:scale-95 transition-transform text-lg">LOGIN</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-indigo-950 text-white p-3 flex justify-between items-center sticky top-0 z-40 shadow-md">
+        <div class="flex items-center gap-3">
+            <div class="h-2 w-2 bg-red-500 rounded-full animate-ping"></div>
+            <span class="text-[10px] font-black uppercase tracking-wider">Live: 2D <span id="live-2d" class="text-yellow-400 text-base">--</span> | 3D <span id="live-3d" class="text-green-400 text-base">---</span></span>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="toggleMode()" id="mode-btn" class="bg-indigo-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-colors shadow-inner">2D</button>
+            <button onclick="toggleSession()" id="session-btn" class="bg-indigo-800 px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-colors shadow-inner">AM</button>
+            <button onclick="logout()" class="bg-red-900 px-3 py-1.5 rounded-full text-[10px] font-black transition-colors"><i class="fa-solid fa-power-off"></i></button>
+        </div>
+    </div>
+
+    <div id="agent-nav" class="bg-white border-b p-3 flex gap-2 overflow-x-auto no-scrollbar shadow-sm"></div>
+
+    <div class="p-3 sm:p-4 pb-32 max-w-2xl mx-auto space-y-4 sm:space-y-6">
+        
+        <div id="entry-view" class="space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-6 rounded-[2rem] shadow-sm border border-slate-100 relative">
+                <div class="flex justify-between items-center mb-4 sm:mb-6">
+                    <div>
+                        <h2 id="current-agent-display" class="text-lg sm:text-xl font-black text-slate-800">No Agent</h2>
+                        <span id="limit-display" class="text-[10px] font-black text-red-500 bg-red-50 px-2 py-1 rounded-full mt-1 inline-block">LIMIT: 0</span>
+                    </div>
+                </div>
+                
+                <div class="flex gap-2 sm:gap-3 items-stretch">
+                    <textarea id="input-str" rows="3" placeholder="70
+34
+59:2000" class="flex-1 bg-slate-50 border-2 border-slate-100 p-3 sm:p-4 rounded-2xl text-base sm:text-xl font-black outline-none focus:border-indigo-500 transition-colors resize-none" onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); processEntry(); }"></textarea>
+                    <button onclick="processEntry()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 sm:px-8 rounded-2xl font-black shadow-lg transition-transform active:scale-95 text-base sm:text-lg">သွင်း</button>
+                </div>
+                
+                <div class="mt-4 sm:mt-6 space-y-3 border-t border-slate-100 pt-4 sm:pt-5">
+                    <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                        <button onclick="setFast('ပါဝါ')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">ပါဝါ</button>
+                        <button onclick="setFast('နက္ခတ်')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">နက္ခတ်</button>
+                        <button onclick="setFast('အပူး')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">အပူး</button>
+                        <button onclick="setFast('ညီကို')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">ညီကို</button>
+                        <button onclick="setFast('စုံစုံ')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">စုံစုံ</button>
+                        <button onclick="setFast('စုံမ')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">စုံမ</button>
+                        <button onclick="setFast('မမ')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">မမ</button>
+                        <button onclick="setFast('မစုံ')" class="text-[9px] sm:text-[10px] font-black bg-slate-100 hover:bg-indigo-50 text-slate-600 px-4 sm:px-5 py-2.5 rounded-xl shrink-0 uppercase tracking-widest">မစုံ</button>
+                    </div>
+                    <div id="shortcut-pat" class="flex gap-1.5 overflow-x-auto no-scrollbar items-center pb-1"></div>
+                    <div id="shortcut-break" class="flex gap-1.5 overflow-x-auto no-scrollbar items-center pb-1"></div>
+                    <div id="shortcut-head" class="flex gap-1.5 overflow-x-auto no-scrollbar items-center pb-1"></div>
+                    <div id="shortcut-tail" class="flex gap-1.5 overflow-x-auto no-scrollbar items-center pb-1"></div>
+                </div>
+            </div>
+
+            <div id="global-over-limit-container" class="bg-red-50 p-4 sm:p-6 rounded-[2rem] border border-red-200 shadow-sm hidden">
+                <h3 class="text-[10px] font-black uppercase text-red-600 tracking-widest mb-3"><i class="fa-solid fa-triangle-exclamation"></i> Global Limit ကျော်လွန်နေသော ဂဏန်းများ</h3>
+                <div class="max-h-40 overflow-y-auto pr-1">
+                    <table class="w-full text-left text-sm">
+                        <thead class="text-[10px] font-black text-red-400 uppercase border-b border-red-200 sticky top-0 bg-red-50">
+                            <tr>
+                                <th class="pb-2">ဂဏန်း</th>
+                                <th class="pb-2">စုစုပေါင်း (Total)</th>
+                                <th class="pb-2 text-right">ပိုငွေ (Over)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="global-over-limit-body" class="divide-y divide-red-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="visual-grid-container" class="bg-white p-4 sm:p-6 rounded-[2rem] border border-slate-100 shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-[10px] font-black uppercase text-slate-400 tracking-widest">Board View (နှိပ်၍ ပြင်နိုင်သည်)</h3>
+                    <button onclick="clearCurrentBets()" class="text-red-400 hover:text-red-600 transition-colors bg-red-50 p-2 rounded-xl"><i class="fa-solid fa-trash"></i></button>
+                </div>
+                <div id="visual-grid" class="grid grid-cols-10 gap-1 sm:gap-2 max-h-[50vh] overflow-y-auto p-1"></div>
+            </div>
+            
+            <div id="detailed-bets-container" class="bg-white rounded-[2rem] border border-slate-100 overflow-hidden shadow-sm">
+                <div class="p-4 bg-slate-50 border-b">
+                    <h3 class="text-[10px] font-black uppercase text-slate-500 tracking-widest">ယခုတင်ထားသော စာရင်းများ (အချိန်အလိုက်)</h3>
+                </div>
+                <div class="max-h-60 overflow-y-auto p-2">
+                     <table class="w-full text-left text-sm">
+                        <thead class="text-[10px] font-black text-slate-400 uppercase border-b border-slate-100 sticky top-0 bg-white">
+                            <tr>
+                                <th class="pb-2">အချိန်</th>
+                                <th class="pb-2">ဂဏန်း</th>
+                                <th class="pb-2">ပမာဏ</th>
+                                <th class="pb-2 text-right">ဖျက်မည်</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailed-bets-body" class="divide-y divide-slate-50"></tbody>
+                     </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="summary-view" class="hidden space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-xl">
+                <div class="flex justify-between items-center mb-6 sm:mb-8">
+                    <h2 class="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2"><i class="fa-solid fa-calculator text-indigo-600"></i> စာရင်းချုပ်</h2>
+                    <button onclick="window.print()" class="p-3 bg-slate-100 hover:bg-slate-200 rounded-2xl text-slate-500 transition-colors"><i class="fa-solid fa-print"></i></button>
+                </div>
+                
+                <div class="bg-green-50 p-6 rounded-[2rem] border-4 border-green-100 mb-6 sm:mb-8 text-center shadow-inner">
+                     <label class="text-[10px] font-black text-green-600 uppercase tracking-widest block mb-3">ပေါက်ဂဏန်း ရိုက်ထည့်ပါ</label>
+                     <input type="text" id="win-num" placeholder="--" class="w-full bg-transparent text-center text-5xl sm:text-6xl font-black text-green-700 outline-none placeholder-green-200" maxlength="3">
+                </div>
+
+                <div class="bg-white border border-slate-100 rounded-[2rem] overflow-hidden shadow-sm mb-6 sm:mb-8">
+                    <div class="p-4 bg-indigo-50 border-b">
+                        <h3 class="text-[10px] font-black uppercase text-indigo-900 tracking-widest"><i class="fa-solid fa-receipt mr-2"></i>Agent ငွေစာရင်းချုပ်</h3>
+                    </div>
+                    <div class="p-4 overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-[10px] font-black text-slate-400 uppercase border-b-2 border-slate-100">
+                                <tr>
+                                    <th class="pb-3">အမည်</th>
+                                    <th class="pb-3">စုစုပေါင်း</th>
+                                    <th class="pb-3">Comm</th>
+                                    <th class="pb-3">Comm(ခ)</th>
+                                    <th class="pb-3 text-right">အသားတင်</th>
+                                </tr>
+                            </thead>
+                            <tbody id="agent-table-body" class="divide-y divide-slate-50"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto mb-6 sm:mb-8">
+                    <table class="w-full text-left text-sm">
+                       <thead class="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b-2 border-slate-100">
+                         <tr>
+                           <th class="pb-4">Agent Name</th>
+                           <th class="pb-4">အသားတင်</th>
+                           <th class="pb-4">ပေါက်သီး</th>
+                           <th class="pb-4">လျှော်ကြေး</th>
+                           <th class="pb-4 text-right">အမြတ်/ရှုံး</th>
+                         </tr>
+                       </thead>
+                       <tbody id="winning-analysis" class="divide-y divide-slate-50"></tbody>
+                    </table>
+                </div>
+
+                <div class="mt-6 sm:mt-8 border-t-2 border-slate-100 pt-6 sm:pt-8 mb-6 sm:mb-8">
+                    <h3 class="text-xs sm:text-sm font-black text-slate-700 uppercase mb-4"><i class="fa-solid fa-list-check text-indigo-500 mr-2"></i> Agent အလိုက် ဂဏန်းစာရင်းများ</h3>
+                    <div id="summary-agent-details" class="space-y-4"></div>
+                </div>
+
+                <div class="bg-indigo-900 p-6 sm:p-8 rounded-[2.5rem] text-white shadow-2xl relative overflow-hidden">
+                    <div class="absolute -top-10 -right-10 w-40 h-40 bg-white/5 rounded-full pointer-events-none"></div>
+                    <div class="grid grid-cols-2 gap-4 sm:gap-6 mb-6">
+                        <div class="border-r border-indigo-800/50 pr-4 sm:pr-6">
+                           <p class="text-[9px] sm:text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-1">စုစုပေါင်း လျှော်ကြေး</p>
+                           <h4 id="total-payout" class="text-xl sm:text-2xl font-black text-red-300">0</h4>
+                        </div>
+                        <div class="pl-4 sm:pl-6">
+                           <p class="text-[9px] sm:text-[10px] font-black text-indigo-300 uppercase tracking-widest mb-1">အသားတင် အမြတ်</p>
+                           <h4 id="total-profit" class="text-xl sm:text-2xl font-black text-yellow-400">0</h4>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2 sm:gap-3 mt-6 sm:mt-8 border-t border-indigo-800/50 pt-6">
+                        <button onclick="saveDaily()" class="bg-green-600 hover:bg-green-500 p-3 sm:p-4 rounded-2xl font-black text-[9px] sm:text-[10px] uppercase flex items-center justify-center gap-1 sm:gap-2 active:scale-95 transition-all shadow-lg"><i class="fa-solid fa-floppy-disk"></i> နေ့စဉ်သိမ်းမည်</button>
+                        <button onclick="saveWeekly()" class="bg-indigo-600 hover:bg-indigo-500 p-3 sm:p-4 rounded-2xl font-black text-[9px] sm:text-[10px] uppercase flex items-center justify-center gap-1 sm:gap-2 active:scale-95 transition-all shadow-lg"><i class="fa-solid fa-calendar-check"></i> အပတ်စဉ်သိမ်းမည်</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="history-view" class="hidden space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-sm">
+                <h2 class="text-lg sm:text-xl font-black text-slate-800 mb-6 flex items-center gap-3"><i class="fa-solid fa-clock-rotate-left text-indigo-600"></i> မှတ်တမ်းဟောင်းများ</h2>
+                
+                <div class="space-y-6">
+                    <div>
+                        <h3 class="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-3 border-b border-slate-50 pb-2">နေ့စဉ်မှတ်တမ်းများ (နှိပ်၍ ကြည့်ရန်)</h3>
+                        <div id="daily-history-list" class="max-h-80 overflow-y-auto no-scrollbar space-y-2"></div>
+                    </div>
+                    <div>
+                        <h3 class="text-[10px] font-black text-indigo-400 uppercase tracking-widest mb-3 border-b border-slate-50 pb-2 mt-4">အပတ်စဉ်ချုပ်များ</h3>
+                        <div id="weekly-history-list" class="max-h-80 overflow-y-auto no-scrollbar space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings-view" class="hidden space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-sm">
+                <h3 class="text-lg sm:text-xl font-black text-indigo-900 mb-4 sm:mb-6 flex items-center gap-2"><i class="fa-solid fa-user-plus"></i> Agent အသစ်ထည့်ရန်</h3>
+                <div class="space-y-4">
+                    <input type="text" id="new-ag-name" placeholder="အမည် (ဥပမာ - ကိုကျော်)" class="w-full p-4 sm:p-5 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                    <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                        <div class="space-y-1">
+                             <label class="text-[9px] sm:text-[10px] font-black text-slate-400 ml-4 uppercase">Comm %</label>
+                             <input type="number" id="new-ag-comm" value="10" class="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                        </div>
+                        <div class="space-y-1">
+                             <label class="text-[9px] sm:text-[10px] font-black text-slate-400 ml-4 uppercase">Limit (x100)</label>
+                             <input type="number" id="new-ag-limit" value="500" class="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                        </div>
+                        <div class="space-y-1">
+                             <label class="text-[9px] sm:text-[10px] font-black text-slate-400 ml-4 uppercase">2D ဆ</label>
+                             <input type="number" id="new-ag-2d" value="80" class="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                        </div>
+                        <div class="space-y-1">
+                             <label class="text-[9px] sm:text-[10px] font-black text-slate-400 ml-4 uppercase">3D ဆ</label>
+                             <input type="number" id="new-ag-3d" value="500" class="w-full p-3 sm:p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                        </div>
+                    </div>
+                    <button onclick="addNewAgent()" class="w-full mt-4 bg-indigo-600 hover:bg-indigo-700 text-white p-4 sm:p-5 rounded-2xl font-black shadow-lg transition-transform active:scale-95 text-base sm:text-lg">AGENT အတည်ပြုမည်</button>
+                </div>
+
+                <div class="mt-6 sm:mt-8 border-t border-slate-100 pt-5 sm:pt-6">
+                    <h3 class="text-lg sm:text-xl font-black text-indigo-900 mb-3 sm:mb-4 flex items-center gap-2"><i class="fa-solid fa-globe"></i> အထွေထွေ Limit (Global Limit)</h3>
+                    <div class="flex gap-2 sm:gap-4">
+                        <input type="number" id="global-limit-input" placeholder="Limit (x100)" class="flex-1 p-3 sm:p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                        <button onclick="saveGlobalLimit()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 sm:px-6 rounded-2xl font-black shadow-lg transition-transform active:scale-95 text-sm sm:text-base">အတည်ပြုမည်</button>
+                    </div>
+                </div>
+            </div>
+            <div id="agent-list" class="space-y-3"></div>
+        </div>
+    </div>
+    
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t flex justify-around p-3 pb-8 shadow-[0_-10px_30px_-15px_rgba(0,0,0,0.1)] z-40">
+        <button onclick="showTab('settings')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-settings">
+            <i class="fa-solid fa-users text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">Agents</span>
+        </button>
+        <button onclick="showTab('entry')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-indigo-600 bg-indigo-50/50" id="nav-entry">
+            <i class="fa-solid fa-table-cells-large text-xl scale-110"></i><span class="text-[8px] font-black uppercase tracking-widest">Entry</span>
+        </button>
+        <button onclick="showTab('summary')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-summary">
+            <i class="fa-solid fa-calculator text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">Summary</span>
+        </button>
+        <button onclick="showTab('history')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-history">
+            <i class="fa-solid fa-clock-rotate-left text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">History</span>
+        </button>
+    </nav>
+
+    <script>
+        // --- Firebase Config & Initialization ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyDfQ7D2wJsvvp-xPUSOdd5RjA9vUwRBvPo",
+            authDomain: "rgyi-3d088.firebaseapp.com",
+            projectId: "rgyi-3d088",
+            storageBucket: "rgyi-3d088.firebasestorage.app",
+            messagingSenderId: "263747732384",
+            appId: "1:263747732384:web:c2b9bdcccabdc053ee1ac5",
+            measurementId: "G-RP2HXBNPH6"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // Enable Offline Persistence for Firebase
+        db.enablePersistence().catch(err => {
+            console.log("Firebase persistence:", err.code);
+        });
+
+        // --- Device ID ---
+        let deviceId = localStorage.getItem('deviceId');
+        if(!deviceId) {
+            deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+            localStorage.setItem('deviceId', deviceId);
+        }
+        document.getElementById('device-id-display').innerText = "DEVICE ID: " + deviceId;
+
+        // --- Application State ---
+        const safeParse=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+        let agents = safeParse('agents',[]); if(!Array.isArray(agents))agents=[];
+        let bets = safeParse('bets',[]); if(!Array.isArray(bets))bets=[];
+        let currentAgentId = localStorage.getItem('lastAgentId') || '';
+        let is3D = localStorage.getItem('is3D') === 'true' || false;
+        let session = localStorage.getItem('session') || 'Morning';
+        let globalLimit = safeParse('globalLimit',10000);
+        if (!globalLimit || isNaN(globalLimit)) globalLimit = 10000;
+        
+        let currentUserUid = null;
+
+        // --- Firebase Auth & App Crash Fix ---
+        auth.onAuthStateChanged(async user => {
+            if(user) {
+                currentUserUid = user.uid;
+                document.getElementById('auth-screen').classList.add('hidden');
+                
+                // Prioritize Local Storage for Offline Speed
+                renderAll();
+                
+                // Background Sync from Cloud
+                if (navigator.onLine) {
+                    try {
+                        const doc = await db.collection('users').doc(user.uid).collection('appData').doc('main').get({ source: 'default' });
+                        if(doc.exists) {
+                            const data = doc.data();
+                            if(Array.isArray(data.agents)) { const m=new Map(agents.map(x=>[x.id,x])); data.agents.forEach(x=>{if(x&&x.id&&!m.has(x.id))m.set(x.id,x)}); agents=[...m.values()]; }
+                            if(Array.isArray(data.bets)) { const m=new Map(bets.map(x=>[x.id,x])); data.bets.forEach(x=>{if(x&&x.id&&!m.has(x.id))m.set(x.id,x)}); bets=[...m.values()]; }
+                            if(data.globalLimit) globalLimit = data.globalLimit;
+                            saveLocal();
+                            renderAll();
+                        }
+                    } catch(err) {
+                        console.log("Offline or sync delay.");
+                    }
+                }
+            } else {
+                currentUserUid = null;
+                document.getElementById('auth-screen').classList.remove('hidden');
+            }
+        });
+
+        const performLogin = async () => {
+            const u = document.getElementById('login-user').value.trim();
+            const p = document.getElementById('login-pass').value;
+            if(!u || !p) return alert("အချက်အလက်ပြည့်စုံစွာ ထည့်ပါ။");
+            
+            const btn = document.getElementById('login-btn');
+            btn.innerText = "Checking...";
+            
+            const email = u.includes('@') ? u : u + "@agent.com";
+
+            try {
+                const userCredential = await auth.signInWithEmailAndPassword(email, p);
+                const uid = userCredential.user.uid;
+                
+                const userDocRef = db.collection('users').doc(uid);
+                const docSnap = await userDocRef.get();
+                
+                if (docSnap.exists) {
+                    const data = docSnap.data();
+                    if (data.deviceId && data.deviceId !== deviceId) {
+                        await auth.signOut();
+                        btn.innerText = "LOGIN";
+                        return alert("ဒီအကောင့်သည် အခြားဖုန်းတွင် သုံးနေပါသည်။ Device တစ်ခုသာ ခွင့်ပြုသည်။");
+                    } else if (!data.deviceId) {
+                        await userDocRef.set({ deviceId: deviceId }, { merge: true });
+                    }
+                } else {
+                    await userDocRef.set({ deviceId: deviceId }, { merge: true });
+                }
+                
+                btn.innerText = "LOGIN";
+            } catch (error) {
+                alert("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။");
+                btn.innerText = "LOGIN";
+            }
+        };
+
+        const logout = () => {
+            if(confirm("အကောင့်မှ ထွက်မည် သေချာပါသလား?")) auth.signOut();
+        };
+
+        const toggleMode = () => { is3D = !is3D; save(); };
+        const toggleSession = () => { session = session === 'Morning' ? 'Evening' : 'Morning'; save(); };
+
+        // Initialize Quick Pick UI
+        const initQuickPicks = () => {
+            const createBar = (label, suffix, colorClass) => {
+                let html = `<span class="text-[10px] font-black text-slate-400 mr-1 shrink-0 w-8">${label}</span>`;
+                for(let i=0; i<=9; i++) {
+                    html += `<button onclick="setFast('${i}${suffix}')" class="text-[11px] font-black ${colorClass} w-8 h-8 rounded-lg shrink-0 flex items-center justify-center transition-transform active:scale-90">${i}</button>`;
+                }
+                return html;
+            };
+            document.getElementById('shortcut-pat').innerHTML = createBar('ပါတ်', 'ပါတ်', 'bg-indigo-50 text-indigo-600');
+            document.getElementById('shortcut-break').innerHTML = createBar('ဘရိတ်', 'ဘရိတ်', 'bg-orange-50 text-orange-600');
+            document.getElementById('shortcut-head').innerHTML = createBar('ထိပ်', 'ထိပ်', 'bg-green-50 text-green-600');
+            document.getElementById('shortcut-tail').innerHTML = createBar('နောက်', 'နောက်', 'bg-blue-50 text-blue-600');
+        };
+        initQuickPicks();
+
+        /* live result: manual entry only, no fake random numbers */
+
+        const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const saveLocal = () => {
+            localStorage.setItem('agents', JSON.stringify(agents));
+            localStorage.setItem('bets', JSON.stringify(bets));
+            localStorage.setItem('lastAgentId', currentAgentId);
+            localStorage.setItem('is3D', is3D);
+            localStorage.setItem('session', session);
+            localStorage.setItem('globalLimit', JSON.stringify(globalLimit));
+        };
+
+        const save = () => {
+            saveLocal();
+            // Sync to Cloud silently without blocking App
+            if(currentUserUid && navigator.onLine) {
+                db.collection('users').doc(currentUserUid).collection('appData').doc('main').set({
+                    agents, bets, globalLimit
+                }, {merge: true}).catch(e => console.log("Cloud sync pending..."));
+            }
+            renderAll();
+        };
+
+        const saveGlobalLimit = () => {
+            const val = document.getElementById('global-limit-input').value;
+            if(val) {
+                globalLimit = parseInt(val);
+                save();
+                alert("Global Limit အတည်ပြုပြီးပါပြီ။");
+            }
+        };
+
+        // --- Logic ---
+        const playAlert = () => {
+            try {
+                const audio = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audio.createOscillator();
+                const gain = audio.createGain();
+                osc.connect(gain); gain.connect(audio.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(600, audio.currentTime);
+                gain.gain.setValueAtTime(0.1, audio.currentTime);
+                osc.start(); osc.stop(audio.currentTime + 0.3);
+            } catch(e) {}
+        };
+
+        const getNumbersFromShortcut = (text) => {
+            const evens = ['0','2','4','6','8'];
+            const odds = ['1','3','5','7','9'];
+            let res = [];
+            if (text === 'စုံစုံ') evens.forEach(a => evens.forEach(b => res.push(a+b)));
+            else if (text === 'စုံမ') evens.forEach(a => odds.forEach(b => res.push(a+b)));
+            else if (text === 'မမ') odds.forEach(a => odds.forEach(b => res.push(a+b)));
+            else if (text === 'မစုံ') odds.forEach(a => evens.forEach(b => res.push(a+b)));
+            else if (text === 'ပါဝါ') return ['05','50','16','61','27','72','38','83','49','94'];
+            else if (text === 'နက္ခတ်') return ['07','70','18','81','24','42','35','53','69','96'];
+            else if (text === 'အပူး') return ['00','11','22','33','44','55','66','77','88','99'];
+            else if (text === 'ညီကို') return ['01','10','12','21','23','32','34','43','45','54','56','65','67','76','78','87','89','98','09','90'];
+            else if (text.includes('ထိပ်')) {
+                const d = text.replace('ထိပ်', '').trim();
+                if(d.length === 1 && !isNaN(d)) for(let i=0; i<10; i++) res.push(d + i);
+            }
+            else if (text.includes('နောက်')) {
+                const d = text.replace('နောက်', '').trim();
+                if(d.length === 1 && !isNaN(d)) for(let i=0; i<10; i++) res.push(i + d);
+            }
+            else if (text.includes('ပါတ်')) {
+                const d = text.replace('ပါတ်', '').trim();
+                if(d.length === 1 && !isNaN(d)) {
+                    for(let i=0; i<100; i++) {
+                        const n = i.toString().padStart(2, '0');
+                        if(n.includes(d)) res.push(n);
+                    }
+                }
+            }
+            else if (text.includes('ဘရိတ်')) {
+                const d = parseInt(text.replace('ဘရိတ်', '').trim());
+                if(!isNaN(d)) {
+                    for(let i=0; i<100; i++) {
+                        const n = i.toString().padStart(2, '0');
+                        if((parseInt(n[0]) + parseInt(n[1])) % 10 === d) res.push(n);
+                    }
+                }
+            }
+            return res;
+        };
+
+        const parseBulk = (val, is3DMode) => {
+            const list=[]; const errors=[];
+            const pushNum=(n,amt)=>{
+                const nums=getNumbersFromShortcut(n);
+                const targets=nums.length?nums:[n];
+                targets.forEach(t=>{
+                    const ok=is3DMode?/^\d{3}$/.test(t):/^\d{2}$/.test(t);
+                    if(!ok){errors.push(t);return;}
+                    if(!(amt>0)||!isFinite(amt)){errors.push(n+':amount');return;}
+                    list.push({n:t,amt:Math.round(amt)});
+                });
+            };
+            const tokens=String(val).split(/[\s,;]+/).filter(Boolean);
+            let pending=[];
+            for(let i=0;i<tokens.length;i++){
+                const t=tokens[i];
+                if(t.includes(':')){
+                    const parts=t.split(':'); const numPart=parts[0], amtPart=parts[1];
+                    if(numPart)pending.push(numPart);
+                    const amt=parseFloat(amtPart)*100;
+                    if(!pending.length||!(amt>0)){errors.push(t);pending=[];continue;}
+                    pending.forEach(n=>pushNum(n,amt)); pending=[];
+                } else if(/^r$/i.test(t)){
+                    const amt=parseFloat(tokens[i+1])*100;
+                    const src=pending.length?pending[pending.length-1]:(list.length?list[list.length-1].n:null);
+                    if(src&&amt>0){ if(pending.length){pending.forEach(n=>pushNum(n,amt));pending=[];} const rev=src.split('').reverse().join(''); if(rev!==src)pushNum(rev,amt); i++;}
+                    else errors.push('R');
+                } else {
+                    pending.push(t);
+                    const nx=tokens[i+1];
+                    if(nx&&/^\d+(\.\d+)?$/.test(nx)&&(nx.length>(is3DMode?3:2)||i+1===tokens.length-1)&&!/^r$/i.test(nx)){
+                        const amt=parseFloat(nx)*100; pending.forEach(n=>pushNum(n,amt)); pending=[]; i++;
+                    }
+                }
+            }
+            if(pending.length)errors.push(pending.join(' '));
+            return {list,errors};
+        };
+        const processEntry = () => {
+            const val = document.getElementById('input-str').value.trim();
+            if(!val || !currentAgentId) { if(!currentAgentId) alert("Agent အရင်ရွေးချယ်ပါ။"); return; }
+            if(currentAgentId === 'ALL') { alert("စာရင်းသွင်းရန် Agent တစ်ဦးဦးကို အရင်ရွေးချယ်ပါ။ (ALL တွင် သွင်း၍မရပါ)"); return; }
+            const agent = agents.find(a => a.id === currentAgentId);
+            if(!agent) return;
+            const parsed=parseBulk(val,is3D); const list=parsed.list, errors=parsed.errors;
+            if(errors.length){alert("မှားနေသော စာရင်း: "+errors.join(', ')+"\nဥပမာ - 76:2000 သို့မဟုတ် 12 R 100");return;}
+            if(!list.length)return;
+            const limitVal = parseInt(agent.limit > 0 ? agent.limit : 500) * 100;
+            const globalLimitVal = parseInt(globalLimit) * 100;
+            let isAgentOver=false,isGlobalOver=false;
+            const tempAgentAgg={},tempGlobalAgg={};
+            bets.forEach(b=>{ if(b.is3D===is3D&&b.session===session){ tempGlobalAgg[b.number]=(tempGlobalAgg[b.number]||0)+b.amount; if(b.agentId===currentAgentId)tempAgentAgg[b.number]=(tempAgentAgg[b.number]||0)+b.amount; }});
+            const batchId=Date.now().toString(36);
+            list.forEach((item,idx)=>{
+                const prevA=tempAgentAgg[item.n]||0, prevG=tempGlobalAgg[item.n]||0;
+                if(prevA<=limitVal&&prevA+item.amt>limitVal)isAgentOver=true;
+                if(prevG<=globalLimitVal&&prevG+item.amt>globalLimitVal)isGlobalOver=true;
+                tempAgentAgg[item.n]=prevA+item.amt; tempGlobalAgg[item.n]=prevG+item.amt;
+                bets.push({id:batchId+'-'+idx+'-'+Math.random().toString(36).slice(2,8),agentId:currentAgentId,number:item.n,amount:item.amt,is3D,session,timestamp:Date.now()});
+            });
+            if(isGlobalOver){playAlert();alert("⚠️ သတိပေးချက်: အထွေထွေ Limit ကျော်လွန်သွားပါပြီ။");}
+            else if(isAgentOver)playAlert();
+            document.getElementById('input-str').value='';
+            document.getElementById('input-str').focus();
+            save();
+        };
+
+        const clearCurrentBets = () => {
+            if(confirm('ယခု မြင်နေရသော စာရင်းများကို ဖျက်ပစ်မည်။ သေချာပါသလား?')) {
+                if(currentAgentId === 'ALL') {
+                    bets = bets.filter(b => !(b.is3D === is3D && b.session === session));
+                } else {
+                    bets = bets.filter(b => !(b.agentId === currentAgentId && b.is3D === is3D && b.session === session));
+                }
+                save();
+            }
+        };
+
+        const editGridBet = (n) => {
+            if(!currentAgentId || currentAgentId === 'ALL') { alert("Agent အရင်ရွေးချယ်ပါ။ (ALL တွင် ပြင်၍မရပါ)"); return; }
+            
+            const aggAmt = bets.filter(b => b.agentId === currentAgentId && b.is3D === is3D && b.session === session && b.number === n).reduce((s, b) => s + b.amount, 0) / 100;
+            
+            const newAmtStr = prompt(`ဂဏန်း [ ${n} ] အတွက် ပမာဏအသစ် ရိုက်ထည့်ပါ\nယခုပမာဏ: ${aggAmt}\n(0 ဟုရိုက်ထည့်ပါက ဖျက်မည်ဖြစ်သည်):`, aggAmt);
+            
+            if(newAmtStr !== null) {
+                const newAmt = parseFloat(newAmtStr) * 100;
+                if(!isNaN(newAmt) && newAmt >= 0) {
+                    bets = bets.filter(b => !(b.agentId === currentAgentId && b.is3D === is3D && b.session === session && b.number === n));
+                    if(newAmt > 0) {
+                        bets.push({ id: Date.now().toString() + Math.random(), agentId: currentAgentId, number: n, amount: newAmt, is3D, session, timestamp: Date.now() });
+                    }
+                    save();
+                } else {
+                    alert("ပမာဏ မှားယွင်းနေပါသည်။");
+                }
+            }
+        };
+
+        const deleteSingleBet = (id) => {
+            bets = bets.filter(b => b.id !== id);
+            save();
+        };
+
+        const getSnapshotData = () => {
+            return agents.map(a => {
+                const aBets = bets.filter(b => b.agentId === a.id && b.is3D === is3D && b.session === session);
+                const agg = {};
+                aBets.forEach(b => agg[b.number] = (agg[b.number] || 0) + b.amount);
+                return { name: a.name, bets: agg };
+            }).filter(a => Object.keys(a.bets).length > 0);
+        };
+
+        const saveDaily = () => {
+            if(confirm('ယနေ့စာရင်းကို မှတ်တမ်းတင်မည် သေချာပါသလား?')) {
+                let daily = safeParse('dailyHistory',[]);
+                let totalProfit = parseFloat(document.getElementById('total-profit').innerText.replace(/,/g, ''));
+                
+                daily.push({ 
+                    id: Date.now(), 
+                    date: new Date().toLocaleDateString(), 
+                    session, 
+                    is3D,
+                    profit: totalProfit,
+                    snapshot: getSnapshotData()
+                });
+                localStorage.setItem('dailyHistory', JSON.stringify(daily));
+                alert('သိမ်းဆည်းပြီးပါပြီ။');
+                renderAll();
+            }
+        };
+
+        const saveWeekly = () => {
+            if(confirm('ယခုအပတ်စာရင်းကို မှတ်တမ်းတင်မည် သေချာပါသလား?')) {
+                let weekly = safeParse('weeklyHistory',[]);
+                let totalProfit = parseFloat(document.getElementById('total-profit').innerText.replace(/,/g, ''));
+                
+                weekly.push({ 
+                    id: Date.now(), 
+                    label: 'Week of ' + new Date().toLocaleDateString(), 
+                    session,
+                    is3D,
+                    profit: totalProfit,
+                    snapshot: getSnapshotData()
+                });
+                localStorage.setItem('weeklyHistory', JSON.stringify(weekly));
+                alert('သိမ်းဆည်းပြီးပါပြီ။');
+                renderAll();
+            }
+        };
+
+        const deleteHistory = (event, id, type) => {
+            event.stopPropagation();
+            if(confirm('ဤမှတ်တမ်းကို ဖျက်မည် သေချာပါသလား?')) {
+                let hist = safeParse(type,[]);
+                hist = hist.filter(h => h.id !== id);
+                localStorage.setItem(type, JSON.stringify(hist));
+                renderAll();
+            }
+        };
+
+        // --- Rendering ---
+        const renderAll = () => {
+            document.getElementById('mode-btn').innerText = is3D ? '3D' : '2D';
+            document.getElementById('mode-btn').className = `px-4 py-1.5 rounded-full text-[10px] font-black uppercase transition-colors ${is3D ? 'bg-yellow-400 text-indigo-900' : 'bg-indigo-800 text-white'}`;
+            
+            document.getElementById('session-btn').innerText = session === 'Morning' ? 'AM' : 'PM';
+            document.getElementById('global-limit-input').value = globalLimit;
+            
+            const allBtnHtml = `<button onclick="currentAgentId='ALL';save()" class="px-6 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all ${currentAgentId === 'ALL' ? 'bg-indigo-900 text-yellow-400 shadow-md' : 'bg-slate-800 text-white border border-slate-700'}">ALL (Global)</button>`;
+            const agentNav = document.getElementById('agent-nav');
+            agentNav.innerHTML = allBtnHtml + agents.map(a => 
+                `<button onclick="currentAgentId='${a.id}';save()" class="px-6 py-2.5 rounded-2xl text-xs font-black whitespace-nowrap transition-all ${currentAgentId === a.id ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-50 text-slate-400 border border-slate-100'}">
+                    ${esc(a.name)}
+                </button>`
+            ).join('');
+
+            let limit = 50000;
+            const agg = {};
+            
+            if (currentAgentId === 'ALL') {
+                document.getElementById('current-agent-display').innerText = `ALL AGENTS (Global)`;
+                limit = parseInt(globalLimit) * 100;
+                document.getElementById('limit-display').innerText = `GLOBAL LIMIT: ${(globalLimit*100).toLocaleString()}`;
+                
+                bets.filter(b => b.is3D === is3D && b.session === session)
+                    .forEach(b => agg[b.number] = (agg[b.number] || 0) + b.amount);
+            } else {
+                const curAgent = agents.find(a => a.id === currentAgentId);
+                document.getElementById('current-agent-display').innerText = curAgent ? `${curAgent.name} (${is3D?'3D':'2D'})` : 'Select Agent';
+                limit = parseInt(curAgent?.limit || 500) * 100;
+                document.getElementById('limit-display').innerText = `LIMIT: ${(limit).toLocaleString()}`;
+                
+                bets.filter(b => b.agentId === currentAgentId && b.is3D === is3D && b.session === session)
+                    .forEach(b => agg[b.number] = (agg[b.number] || 0) + b.amount);
+            }
+
+            // Global Over Limit Table Logic
+            let globalAgg = {};
+            bets.filter(b => b.is3D === is3D && b.session === session)
+                .forEach(b => globalAgg[b.number] = (globalAgg[b.number] || 0) + b.amount);
+                
+            let globalLimitVal = parseInt(globalLimit) * 100;
+            let overLimitHtml = '';
+            let hasOverLimit = false;
+
+            Object.entries(globalAgg).sort((a,b)=>b[1]-a[1]).forEach(([n, v]) => {
+                if(v > globalLimitVal) {
+                    hasOverLimit = true;
+                    let overAmt = v - globalLimitVal;
+                    overLimitHtml += `
+                        <tr class="hover:bg-red-100 transition-colors">
+                            <td class="py-2.5 font-black text-sm sm:text-lg text-slate-800">${n}</td>
+                            <td class="py-2.5 font-black text-indigo-600">${(v/100).toLocaleString()}</td>
+                            <td class="py-2.5 text-right font-black text-red-600">+${(overAmt/100).toLocaleString()}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            const overContainer = document.getElementById('global-over-limit-container');
+            if(hasOverLimit) {
+                overContainer.classList.remove('hidden');
+                document.getElementById('global-over-limit-body').innerHTML = overLimitHtml;
+            } else {
+                overContainer.classList.add('hidden');
+            }
+
+            let agentSummaries = agents.map(a => {
+                const aBets = bets.filter(b => b.agentId === a.id && b.is3D === is3D && b.session === session);
+                const totalAmt = aBets.reduce((s,b) => s + b.amount, 0);
+                const commValue = Math.round((totalAmt * (Number(a.commission)||0)) / 100 / 100) * 100;
+                const netAmount = totalAmt - commValue;
+                return { ...a, totalAmt, commValue, netAmount };
+            });
+
+            document.getElementById('agent-table-body').innerHTML = agentSummaries.filter(a => a.totalAmt > 0).map(a => 
+                `<tr class="font-black border-b border-slate-50/50">
+                    <td class="p-4 text-slate-800">${esc(a.name)}</td>
+                    <td class="p-4 text-indigo-600">${(a.totalAmt/100).toLocaleString()}</td>
+                    <td class="p-4 text-slate-400">${a.commission}%</td>
+                    <td class="p-4 text-red-400">${(a.commValue/100).toLocaleString()}</td>
+                    <td class="p-4 text-right text-green-600 text-base">${(a.netAmount/100).toLocaleString()}</td>
+                </tr>`
+            ).join('') || `<tr><td colspan="5" class="p-8 text-center text-slate-400 italic text-xs">စာရင်းမရှိသေးပါ။</td></tr>`;
+
+            const gridCount = is3D ? 1000 : 100;
+            const padCount = is3D ? 3 : 2;
+            
+            document.getElementById('visual-grid').innerHTML = Array.from({length: gridCount}).map((_, i) => {
+                const n = i.toString().padStart(padCount, '0');
+                const amt = agg[n] || 0;
+                const isOver = amt > limit;
+                return `
+                    <div onclick="editGridBet('${n}')" class="grid-num hover:border-indigo-400 hover:shadow-md ${amt > 0 ? (isOver ? 'limit-over shadow-md' : 'bg-indigo-600 text-white shadow-sm border-indigo-700') : 'bg-white text-slate-400'}">
+                        <span class="${is3D ? 'text-[8px] sm:text-sm' : 'text-xs sm:text-base'} font-black pointer-events-none">${n}</span>
+                        ${amt > 0 ? `<span class="text-[7px] sm:text-[9px] font-bold opacity-90 pointer-events-none">${(amt/100).toFixed(0)}</span>` : ''}
+                        ${isOver ? `<span class="text-[6px] sm:text-[8px] font-black bg-white text-red-600 px-1 py-0.5 rounded mt-0.5 pointer-events-none">+${(amt-limit)/100}</span>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            let recentBetsList = [];
+            if(currentAgentId === 'ALL') {
+                recentBetsList = bets.filter(b => b.is3D === is3D && b.session === session).sort((a,b) => b.timestamp - a.timestamp);
+            } else {
+                recentBetsList = bets.filter(b => b.agentId === currentAgentId && b.is3D === is3D && b.session === session).sort((a,b) => b.timestamp - a.timestamp);
+            }
+            
+            document.getElementById('detailed-bets-body').innerHTML = recentBetsList.map(b => {
+                const timeStr = new Date(b.timestamp).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
+                const aName = agents.find(a => a.id === b.agentId)?.name || 'Unknown';
+                return `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="p-2 sm:p-3 text-[9px] sm:text-[10px] font-bold text-slate-400 whitespace-nowrap">${timeStr} <br> ${currentAgentId === 'ALL' ? `<span class="text-indigo-500">${esc(aName)}</span>` : ''}</td>
+                        <td class="p-2 sm:p-3 font-black text-base sm:text-lg text-slate-700">${b.number}</td>
+                        <td class="p-2 sm:p-3 font-black text-indigo-600">${(b.amount/100).toLocaleString()}</td>
+                        <td class="p-2 sm:p-3 text-right">
+                            <button onclick="deleteSingleBet('${b.id}')" class="text-red-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="4" class="p-4 text-center text-slate-400 italic text-xs">စာရင်းအလွတ်</td></tr>`;
+
+            const winRaw=document.getElementById('win-num').value.trim(); const win=(is3D?/^\d{3}$/:/^\d{2}$/).test(winRaw)?winRaw:'';
+            let totalWinPayout = 0;
+            let totalAgentNet = 0;
+
+            document.getElementById('winning-analysis').innerHTML = agentSummaries.filter(a => a.totalAmt > 0).map(a => {
+                const aBets = bets.filter(b => b.agentId === a.id && b.is3D === is3D && b.session === session);
+                const winBets = aBets.filter(b => b.number === win);
+                const totalWinAmt = winBets.reduce((s,b) => s + b.amount, 0);
+                const payout = totalWinAmt * (is3D ? a.rate3d : a.rate2d);
+                const bal = a.netAmount - payout;
+                totalAgentNet += a.netAmount;
+                totalWinPayout += payout;
+
+                return `
+                    <tr class="${totalWinAmt > 0 ? 'bg-yellow-50/50' : ''}">
+                        <td class="py-4 sm:py-5 pl-2">
+                            <div class="font-black text-slate-800 text-xs sm:text-sm">${esc(a.name)}</div>
+                            ${totalWinAmt > 0 ? `<span class="text-[8px] bg-yellow-400 text-black px-2 py-0.5 rounded-full font-black italic mt-1 inline-block">WINNER</span>` : ''}
+                        </td>
+                        <td class="py-4 sm:py-5 font-black text-slate-600">${(a.netAmount/100).toLocaleString()}</td>
+                        <td class="py-4 sm:py-5 font-black text-green-600">${(totalWinAmt/100).toLocaleString()}</td>
+                        <td class="py-4 sm:py-5 font-black text-red-500">${(payout/100).toLocaleString()}</td>
+                        <td class="py-4 sm:py-5 text-right font-black text-sm sm:text-lg pr-2 ${bal >= 0 ? 'text-green-600' : 'text-red-600 underline'}">${(bal/100).toLocaleString()}</td>
+                    </tr>
+                `;
+            }).join('') || `<tr><td colspan="5" class="p-8 text-center text-slate-400 italic text-xs">စာရင်းမရှိသေးပါ။</td></tr>`;
+            
+            document.getElementById('summary-agent-details').innerHTML = agentSummaries.filter(a => a.totalAmt > 0).map(a => {
+                const aBets = bets.filter(b => b.agentId === a.id && b.is3D === is3D && b.session === session);
+                const aAgg = {};
+                aBets.forEach(b => aAgg[b.number] = (aAgg[b.number] || 0) + b.amount);
+                const sortedNums = Object.entries(aAgg).sort((x,y) => y[1]-x[1]); 
+                
+                const badgesHtml = sortedNums.map(([n, v]) => 
+                    `<div class="bg-white border border-slate-200 px-3 py-2 rounded-xl flex justify-between items-center shadow-sm">
+                        <span class="font-black text-indigo-600 text-base sm:text-lg">${n}</span>
+                        <span class="font-bold text-slate-600 text-xs sm:text-sm">${(v/100).toLocaleString()}</span>
+                    </div>`
+                ).join('');
+                
+                return `
+                <div class="bg-slate-50 p-4 sm:p-5 rounded-[2rem] border border-slate-100">
+                    <h4 class="font-black text-slate-800 mb-3 ml-1">${esc(a.name)} <span class="text-[9px] font-bold text-slate-400 ml-2 uppercase tracking-widest bg-slate-200 px-2 py-1 rounded-md">${is3D?'3D':'2D'} • ${session}</span></h4>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                        ${badgesHtml}
+                    </div>
+                </div>`;
+            }).join('') || `<p class="text-xs text-slate-400 italic">စာရင်းမရှိသေးပါ။</p>`;
+
+            document.getElementById('total-payout').innerText = (totalWinPayout/100).toLocaleString();
+            document.getElementById('total-profit').innerText = ((totalAgentNet - totalWinPayout)/100).toLocaleString();
+
+            document.getElementById('agent-list').innerHTML = agents.map(a => 
+                `<div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-100 flex justify-between items-center shadow-sm">
+                    <div>
+                        <div class="font-black text-slate-800 text-base sm:text-lg">${esc(a.name)}</div>
+                        <div class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">Comm: ${a.commission}% | 2D: ${a.rate2d} | 3D: ${a.rate3d} | Limit: ${a.limit*100}</div>
+                    </div>
+                    <button onclick="deleteAgent('${a.id}')" class="bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-600 p-3 rounded-xl transition-colors"><i class="fa-solid fa-trash"></i></button>
+                </div>`
+            ).join('');
+
+            let daily = safeParse('dailyHistory',[]);
+            let weekly = safeParse('weeklyHistory',[]);
+            
+            const renderHistoryItem = (h, typeName) => {
+                let detailsHtml = '';
+                if(h.snapshot && h.snapshot.length > 0) {
+                    detailsHtml = h.snapshot.map(s => {
+                        const list = Object.entries(s.bets).map(([n, v]) => `<span class="bg-slate-100 px-1.5 py-0.5 rounded inline-block m-0.5"><b>${n}</b>:${v/100}</span>`).join('');
+                        return `<div class="mt-2"><span class="text-xs font-black text-indigo-800 block mb-1">${esc(s.name)}</span><div class="text-[9px] sm:text-[10px] text-slate-600 leading-relaxed">${list}</div></div>`;
+                    }).join('');
+                }
+                
+                return `
+                <details class="p-4 bg-slate-50 border border-slate-100 rounded-2xl group">
+                    <summary class="flex justify-between items-center cursor-pointer list-none">
+                        <span class="font-black text-slate-700 text-xs sm:text-sm group-hover:text-indigo-600 transition-colors">${h.date || h.label} <span class="text-[8px] sm:text-[9px] bg-slate-200 text-slate-500 px-1.5 py-0.5 rounded ml-2">${h.is3D?'3D':'2D'} • ${h.session}</span></span>
+                        <div class="flex items-center gap-2 sm:gap-4">
+                            <span class="font-black text-base sm:text-lg ${h.profit >= 0 ? 'text-green-600' : 'text-red-600'}">${h.profit.toLocaleString()}</span>
+                            <button onclick="deleteHistory(event, ${h.id}, '${typeName}')" class="text-red-400 hover:text-red-600 p-2 hover:bg-red-50 rounded-lg transition-colors"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </summary>
+                    <div class="mt-4 pt-4 border-t border-slate-200">
+                        ${detailsHtml || '<p class="text-xs text-slate-400 italic">အသေးစိတ်မှတ်တမ်းမရှိပါ</p>'}
+                    </div>
+                </details>`;
+            };
+
+            document.getElementById('daily-history-list').innerHTML = daily.length ? daily.sort((a,b)=>b.id-a.id).map(h => renderHistoryItem(h, 'dailyHistory')).join('') : `<p class="text-xs text-slate-400 italic">မှတ်တမ်းမရှိသေးပါ။</p>`;
+            document.getElementById('weekly-history-list').innerHTML = weekly.length ? weekly.sort((a,b)=>b.id-a.id).map(h => renderHistoryItem(h, 'weeklyHistory')).join('') : `<p class="text-xs text-slate-400 italic">မှတ်တမ်းမရှိသေးပါ။</p>`;
+        };
+
+        const setFast = (txt) => { 
+            const input = document.getElementById('input-str');
+            input.value = txt + ' '; 
+            input.focus(); 
+        };
+        
+        const addNewAgent = () => {
+            const name = document.getElementById('new-ag-name').value.trim();
+            if(!name) return alert("Agent Name required");
+            agents.push({ id: Date.now().toString(), name, commission: parseFloat(document.getElementById('new-ag-comm').value) || 10, limit: parseInt(document.getElementById('new-ag-limit').value) || 500, rate2d: parseInt(document.getElementById('new-ag-2d').value) || 80, rate3d: parseInt(document.getElementById('new-ag-3d').value) || 500 });
+            document.getElementById('new-ag-name').value = '';
+            save();
+        };
+
+        const deleteAgent = (id) => { if(confirm('Agent ကို ဖျက်မှာ သေချာပါသလား?')) { agents = agents.filter(a => a.id !== id); save(); } };
+
+        const showTab = (tab) => {
+            ['entry', 'summary', 'history', 'settings'].forEach(t => {
+                document.getElementById(t + '-view').classList.add('hidden');
+                const navBtn = document.getElementById('nav-' + t);
+                navBtn.classList.remove('text-indigo-600', 'bg-indigo-50/50');
+                navBtn.classList.add('text-slate-400', 'hover:bg-slate-50');
+                navBtn.querySelector('i').classList.remove('scale-110');
+            });
+            document.getElementById(tab + '-view').classList.remove('hidden');
+            const activeNav = document.getElementById('nav-' + tab);
+            activeNav.classList.remove('text-slate-400', 'hover:bg-slate-50');
+            activeNav.classList.add('text-indigo-600', 'bg-indigo-50/50');
+            activeNav.querySelector('i').classList.add('scale-110');
+            renderAll();
+        };
+
+        document.getElementById('win-num').addEventListener('input', renderAll);
+        showTab('entry');
+        if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+    </script>
+</body>
+</html>
