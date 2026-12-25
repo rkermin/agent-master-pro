@@ -1099,6 +1099,13 @@
         document.getElementById('win-num').addEventListener('input', renderAll);
         showTab('entry');
         if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+        // Offline badge: app keeps working offline, data syncs when back online
+        const _offBadge=document.createElement('div');
+        _offBadge.textContent='📴 Offline — စာရင်းဆက်သွင်းလို့ရတယ်၊ internet ပြန်ရရင် အလိုအလျောက် sync လုပ်မယ်';
+        _offBadge.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#b45309;color:#fff;padding:8px 12px;border-radius:12px;font-size:13px;text-align:center;display:none';
+        document.body.appendChild(_offBadge);
+        const _offSync=()=>{_offBadge.style.display=navigator.onLine?'none':'block'};
+        window.addEventListener('online',_offSync);window.addEventListener('offline',_offSync);_offSync();
     </script>
 </body>
 </html>
