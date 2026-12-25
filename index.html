@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Agent Master Pro</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#4f46e5">
+    <title>Agent Master Pro</title><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#4f46e5">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     
@@ -224,6 +224,7 @@
 
         <div id="settings-view" class="hidden space-y-4 sm:space-y-6">
             <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-sm">
+                <p id="account-info" class="text-[10px] font-black text-indigo-500 bg-indigo-50 px-3 py-2 rounded-full inline-block mb-4"></p>
                 <h3 class="text-lg sm:text-xl font-black text-indigo-900 mb-4 sm:mb-6 flex items-center gap-2"><i class="fa-solid fa-user-plus"></i> Agent အသစ်ထည့်ရန်</h3>
                 <div class="space-y-4">
                     <input type="text" id="new-ag-name" placeholder="အမည် (ဥပမာ - ကိုကျော်)" class="w-full p-4 sm:p-5 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
@@ -258,6 +259,36 @@
             </div>
             <div id="agent-list" class="space-y-3"></div>
         </div>
+
+        <div id="master-view" class="hidden space-y-4 sm:space-y-6">
+            <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-sm">
+                <h3 class="text-lg sm:text-xl font-black text-indigo-900 mb-1 flex items-center gap-2"><i class="fa-solid fa-crown text-yellow-500"></i> Master Admin</h3>
+                <p id="master-info" class="text-[10px] font-bold text-slate-400 mb-5"></p>
+                <h4 class="text-sm font-black text-slate-700 mb-3">Account အသစ် ထုတ်ပေးရန် (ပြန်ရောင်းရန်)</h4>
+                <div class="space-y-3">
+                    <input type="text" id="buyer-username" placeholder="Username (ဥပမာ - buyer01)" autocapitalize="none" class="w-full p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                    <input type="text" id="buyer-password" placeholder="Password (အနည်းဆုံး ၆ လုံး)" autocapitalize="none" class="w-full p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                    <div class="grid grid-cols-2 gap-3">
+                        <select id="buyer-days" class="w-full p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none">
+                            <option value="30">၃၀ ရက်</option>
+                            <option value="90">၉၀ ရက်</option>
+                            <option value="365">၁ နှစ်</option>
+                            <option value="0">Lifetime (သက်တမ်းမကုန်)</option>
+                        </select>
+                        <input type="number" id="buyer-days-custom" placeholder="ကိုယ်ပိုင်ရက် (ဥပမာ 60)" class="w-full p-4 bg-slate-50 border-2 border-slate-100 focus:border-indigo-500 rounded-2xl font-black outline-none transition-colors">
+                    </div>
+                    <button id="buyer-create-btn" onclick="createBuyerAccount()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-white p-4 rounded-2xl font-black shadow-lg transition-transform active:scale-95">ACCOUNT ထုတ်ပေးမည်</button>
+                    <p class="text-[10px] font-bold text-slate-400 leading-relaxed">Account တစ်ခုကို Device တစ်ခုတည်းသာ သုံးခွင့်ရှိသည်။ ဝယ်သူ ပထမဆုံး login ဝင်သော ဖုန်းနှင့် အလိုအလျောက် ချိတ်သွားမည်။</p>
+                </div>
+            </div>
+            <div class="bg-white p-4 sm:p-8 rounded-[3rem] border shadow-sm">
+                <div class="flex justify-between items-center mb-4">
+                    <h4 class="text-sm font-black text-slate-700">ထုတ်ပေးထားသော Account များ</h4>
+                    <button onclick="loadMasterAccounts()" class="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-xl text-[10px] font-black active:scale-95 transition-transform"><i class="fa-solid fa-rotate"></i> ပြန်စစ်မည်</button>
+                </div>
+                <div id="master-account-list" class="space-y-3"><p class="text-xs text-slate-400 italic">စာရင်း ခေါ်နေသည်...</p></div>
+            </div>
+        </div>
     </div>
     
     <nav class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t flex justify-around p-3 pb-8 shadow-[0_-10px_30px_-15px_rgba(0,0,0,0.1)] z-40">
@@ -269,6 +300,9 @@
         </button>
         <button onclick="showTab('summary')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-summary">
             <i class="fa-solid fa-calculator text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">Summary</span>
+        </button>
+        <button onclick="showTab('master')" class="hidden flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-master">
+            <i class="fa-solid fa-crown text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">Master</span>
         </button>
         <button onclick="showTab('history')" class="flex flex-col items-center gap-1.5 p-2 flex-1 rounded-2xl transition-all text-slate-400 hover:bg-slate-50" id="nav-history">
             <i class="fa-solid fa-clock-rotate-left text-xl"></i><span class="text-[8px] font-black uppercase tracking-widest">History</span>
@@ -314,17 +348,84 @@
         if (!globalLimit || isNaN(globalLimit)) globalLimit = 10000;
         
         let currentUserUid = null;
+        let currentProfile = null;
+        let masterAccounts = {};
+        let authCheckToken = 0;
 
-        // --- Firebase Auth & App Crash Fix ---
+        const profileExpiryMs = (prof) => {
+            if (!prof || !prof.expiresAt) return null;
+            if (typeof prof.expiresAt.toMillis === 'function') return prof.expiresAt.toMillis();
+            if (prof.expiresAt.seconds) return prof.expiresAt.seconds * 1000;
+            const t = new Date(prof.expiresAt).getTime();
+            return isNaN(t) ? null : t;
+        };
+
+        const denyLogin = async (msg) => {
+            currentProfile = null;
+            document.getElementById('nav-master').classList.add('hidden');
+            document.getElementById('nav-master').classList.remove('flex');
+            try { await auth.signOut(); } catch(e) {}
+            alert(msg);
+        };
+
+        // --- Profile / role / expiry / device check on every login ---
+        const validateProfile = async (user) => {
+            const token = ++authCheckToken;
+            let prof = null;
+            try {
+                const snap = await db.collection('users').doc(user.uid).get();
+                if (token !== authCheckToken) return false;
+                if (!snap.exists) { await denyLogin("ဒီ account ကို မဖွင့်ပေးရသေးပါ။ Admin ကို ဆက်သွယ်ပါ။"); return false; }
+                prof = snap.data();
+                localStorage.setItem('lastProfile', JSON.stringify({
+                    uid: user.uid, role: prof.role || 'agent', username: prof.username || '',
+                    active: prof.active !== false, expiresMs: profileExpiryMs(prof), deviceId: prof.deviceId || null
+                }));
+            } catch(err) {
+                // Offline: enforce last known profile if we have one for this uid
+                const cached = safeParse('lastProfile', null);
+                if (cached && cached.uid === user.uid) {
+                    prof = { role: cached.role, username: cached.username, active: cached.active,
+                             expiresAt: cached.expiresMs ? new Date(cached.expiresMs) : null, deviceId: cached.deviceId };
+                } else {
+                    console.log("Profile check offline, no cache:", err && err.code);
+                    prof = { role: 'agent', username: (user.email || '').split('@')[0], active: true, expiresAt: null, deviceId: null };
+                }
+            }
+            if (token !== authCheckToken) return false;
+            if (prof.active === false) { await denyLogin("ဒီ account ကို ပိတ်ထားပါသည်။ Admin ကို ဆက်သွယ်ပါ။"); return false; }
+            const expMs = profileExpiryMs(prof);
+            if (expMs && Date.now() > expMs) { await denyLogin("ဒီ account သက်တမ်းကုန်သွားပါပြီ။ သက်တမ်းတိုးရန် Admin ကို ဆက်သွယ်ပါ။"); return false; }
+            const isMaster = prof.role === 'master';
+            if (!isMaster) {
+                if (prof.deviceId && prof.deviceId !== deviceId) {
+                    await denyLogin("ဒီအကောင့်သည် အခြားဖုန်းတွင် သုံးနေပါသည်။ Device တစ်ခုသာ ခွင့်ပြုသည်။ ဖုန်းပြောင်းလိုပါက Admin ကို Device Reset လုပ်ခိုင်းပါ။");
+                    return false;
+                }
+                if (!prof.deviceId) {
+                    try { await db.collection('users').doc(user.uid).update({ deviceId: deviceId }); prof.deviceId = deviceId; }
+                    catch(e) { console.log("Device bind pending:", e && e.code); }
+                }
+            }
+            currentProfile = prof;
+            const navMaster = document.getElementById('nav-master');
+            navMaster.classList.toggle('hidden', !isMaster);
+            navMaster.classList.toggle('flex', isMaster);
+            const expText = expMs ? ('သက်တမ်းကုန်ရက်: ' + new Date(expMs).toLocaleDateString('en-GB')) : 'Lifetime';
+            document.getElementById('account-info').innerText = (isMaster ? '👑 Master Admin' : 'Account') + ': ' + (prof.username || '') + ' • ' + expText;
+            document.getElementById('master-info').innerText = 'Master: ' + (prof.username || '') + ' • ' + expText;
+            if (isMaster) loadMasterAccounts();
+            return true;
+        };
+
+        // --- Firebase Auth ---
         auth.onAuthStateChanged(async user => {
             if(user) {
                 currentUserUid = user.uid;
+                const ok = await validateProfile(user);
+                if (!ok) { currentUserUid = null; return; }
                 document.getElementById('auth-screen').classList.add('hidden');
-                
-                // Prioritize Local Storage for Offline Speed
                 renderAll();
-                
-                // Background Sync from Cloud
                 if (navigator.onLine) {
                     try {
                         const doc = await db.collection('users').doc(user.uid).collection('appData').doc('main').get({ source: 'default' });
@@ -342,45 +443,138 @@
                 }
             } else {
                 currentUserUid = null;
+                currentProfile = null;
                 document.getElementById('auth-screen').classList.remove('hidden');
             }
         });
 
         const performLogin = async () => {
-            const u = document.getElementById('login-user').value.trim();
+            const u = document.getElementById('login-user').value.trim().toLowerCase();
             const p = document.getElementById('login-pass').value;
             if(!u || !p) return alert("အချက်အလက်ပြည့်စုံစွာ ထည့်ပါ။");
-            
             const btn = document.getElementById('login-btn');
             btn.innerText = "Checking...";
-            
             const email = u.includes('@') ? u : u + "@agent.com";
-
             try {
-                const userCredential = await auth.signInWithEmailAndPassword(email, p);
-                const uid = userCredential.user.uid;
-                
-                const userDocRef = db.collection('users').doc(uid);
-                const docSnap = await userDocRef.get();
-                
-                if (docSnap.exists) {
-                    const data = docSnap.data();
-                    if (data.deviceId && data.deviceId !== deviceId) {
-                        await auth.signOut();
-                        btn.innerText = "LOGIN";
-                        return alert("ဒီအကောင့်သည် အခြားဖုန်းတွင် သုံးနေပါသည်။ Device တစ်ခုသာ ခွင့်ပြုသည်။");
-                    } else if (!data.deviceId) {
-                        await userDocRef.set({ deviceId: deviceId }, { merge: true });
-                    }
-                } else {
-                    await userDocRef.set({ deviceId: deviceId }, { merge: true });
-                }
-                
+                await auth.signInWithEmailAndPassword(email, p);
                 btn.innerText = "LOGIN";
             } catch (error) {
                 alert("Username သို့မဟုတ် Password မှားယွင်းနေပါသည်။");
                 btn.innerText = "LOGIN";
             }
+        };
+
+        // --- Master Admin: resale account issuing ---
+        const secondaryAuth = () => {
+            let app = firebase.apps.find(a => a.name === 'Secondary');
+            if (!app) app = firebase.initializeApp(firebaseConfig, 'Secondary');
+            return app.auth();
+        };
+
+        const createBuyerAccount = async () => {
+            if (!currentProfile || currentProfile.role !== 'master') return alert("Master Admin သာ လုပ်ခွင့်ရှိသည်။");
+            const username = document.getElementById('buyer-username').value.trim().toLowerCase();
+            const password = document.getElementById('buyer-password').value;
+            const custom = parseInt(document.getElementById('buyer-days-custom').value);
+            const days = custom > 0 ? custom : parseInt(document.getElementById('buyer-days').value);
+            if (!/^[a-z0-9._-]{3,30}$/.test(username)) return alert("Username ကို အင်္ဂလိပ်စာလုံးအသေး၊ ဂဏန်း၊ . _ - ဖြင့်သာ ၃-၃၀ လုံး ရိုက်ပါ။");
+            if (!password || password.length < 6) return alert("Password အနည်းဆုံး ၆ လုံး ရိုက်ပါ။");
+            const btn = document.getElementById('buyer-create-btn');
+            btn.innerText = "ထုတ်ပေးနေသည်..."; btn.disabled = true;
+            const sAuth = secondaryAuth();
+            try {
+                // Secondary app: creating buyer does NOT log Master out
+                const cred = await sAuth.createUserWithEmailAndPassword(username + "@agent.com", password);
+                const uid = cred.user.uid;
+                await db.collection('users').doc(uid).set({
+                    role: 'agent',
+                    username: username,
+                    active: true,
+                    expiresAt: days > 0 ? firebase.firestore.Timestamp.fromMillis(Date.now() + days * 86400000) : null,
+                    deviceId: null,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    createdBy: currentUserUid
+                });
+                await sAuth.signOut();
+                document.getElementById('buyer-username').value = '';
+                document.getElementById('buyer-password').value = '';
+                document.getElementById('buyer-days-custom').value = '';
+                alert("Account ထုတ်ပေးပြီးပါပြီ ✅\nUsername: " + username + "\nPassword: " + password + "\nသက်တမ်း: " + (days > 0 ? days + " ရက်" : "Lifetime"));
+                loadMasterAccounts();
+            } catch (error) {
+                try { await sAuth.signOut(); } catch(e) {}
+                if (error && error.code === 'auth/email-already-in-use') alert("ဒီ Username ရှိပြီးသားပါ။ အခြား Username သုံးပါ။");
+                else if (error && error.code === 'auth/weak-password') alert("Password အားနည်းလွန်းသည်။ ၆ လုံးအထက် ခက်ခဲအောင် ရိုက်ပါ။");
+                else alert("Account ထုတ်၍မရပါ။ အင်တာနက်နှင့် Firestore Rules စစ်ပြီး ထပ်စမ်းပါ။ (" + ((error && error.code) || 'error') + ")");
+            }
+            btn.innerText = "ACCOUNT ထုတ်ပေးမည်"; btn.disabled = false;
+        };
+
+        const loadMasterAccounts = async () => {
+            if (!currentProfile || currentProfile.role !== 'master') return;
+            const listEl = document.getElementById('master-account-list');
+            try {
+                const snap = await db.collection('users').get();
+                masterAccounts = {};
+                const rows = [];
+                snap.forEach(doc => { masterAccounts[doc.id] = doc.data(); rows.push({ uid: doc.id, ...doc.data() }); });
+                rows.sort((a,b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
+                if (!rows.length) { listEl.innerHTML = '<p class="text-xs text-slate-400 italic">Account မရှိသေးပါ။</p>'; return; }
+                listEl.innerHTML = rows.map(a => {
+                    const expMs = profileExpiryMs(a);
+                    const expired = expMs && Date.now() > expMs;
+                    const remain = expMs ? Math.ceil((expMs - Date.now()) / 86400000) : null;
+                    const expText = expMs ? (new Date(expMs).toLocaleDateString('en-GB') + (expired ? ' (ကုန်ပြီ)' : ' (' + remain + ' ရက်ကျန်)')) : 'Lifetime';
+                    const isMasterRow = a.role === 'master';
+                    return `<div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="flex justify-between items-center">
+                            <div class="font-black text-slate-800">${isMasterRow ? '👑 ' : ''}${esc(a.username || a.uid || '')}</div>
+                            <span class="text-[9px] font-black px-2 py-1 rounded-full ${a.active === false ? 'bg-red-100 text-red-600' : (expired ? 'bg-orange-100 text-orange-600' : 'bg-green-100 text-green-600')}">${a.active === false ? 'ပိတ်ထား' : (expired ? 'သက်တမ်းကုန်' : 'ဖွင့်ထား')}</span>
+                        </div>
+                        <div class="text-[10px] font-bold text-slate-400 mt-1">သက်တမ်း: ${expText} • Device: ${a.deviceId ? 'ချိတ်ပြီး (' + esc(a.deviceId) + ')' : 'မချိတ်ရသေး'}</div>
+                        ${isMasterRow ? '' : `<div class="flex gap-2 mt-3 flex-wrap">
+                            <button onclick="toggleBuyerActive('${a.uid}')" class="flex-1 min-w-[70px] ${a.active === false ? 'bg-green-600' : 'bg-red-500'} text-white px-3 py-2.5 rounded-xl text-[10px] font-black active:scale-95 transition-transform">${a.active === false ? 'ပြန်ဖွင့်မည်' : 'ပိတ်မည်'}</button>
+                            <button onclick="extendBuyerExpiry('${a.uid}')" class="flex-1 min-w-[70px] bg-indigo-600 text-white px-3 py-2.5 rounded-xl text-[10px] font-black active:scale-95 transition-transform">သက်တမ်းတိုး</button>
+                            <button onclick="resetBuyerDevice('${a.uid}')" class="flex-1 min-w-[70px] bg-slate-700 text-white px-3 py-2.5 rounded-xl text-[10px] font-black active:scale-95 transition-transform">Device Reset</button>
+                        </div>`}
+                    </div>`;
+                }).join('');
+            } catch (error) {
+                listEl.innerHTML = '<p class="text-xs text-red-500 font-bold">စာရင်းခေါ်၍မရပါ။ Firestore Rules အသစ် publish လုပ်ပြီးလား စစ်ပါ။ (' + esc((error && error.code) || 'error') + ')</p>';
+            }
+        };
+
+        const toggleBuyerActive = async (uid) => {
+            const a = masterAccounts[uid]; if (!a) return;
+            const next = a.active === false;
+            if (!confirm((a.username || '') + ' ကို ' + (next ? 'ပြန်ဖွင့်' : 'ပိတ်') + 'မှာ သေချာပါသလား?')) return;
+            try { await db.collection('users').doc(uid).update({ active: next }); loadMasterAccounts(); }
+            catch(e) { alert("မအောင်မြင်ပါ။ (" + ((e && e.code) || 'error') + ")"); }
+        };
+
+        const extendBuyerExpiry = async (uid) => {
+            const a = masterAccounts[uid]; if (!a) return;
+            const input = prompt((a.username || '') + ' သက်တမ်း ရက်မည်မျှ တိုးမလဲ? (ဥပမာ 30)', '30');
+            if (input === null) return;
+            const days = parseInt(input);
+            if (!(days > 0)) return alert("ရက်အရေအတွက် မှန်အောင် ရိုက်ပါ။");
+            const expMs = profileExpiryMs(a);
+            const base = expMs && expMs > Date.now() ? expMs : Date.now();
+            try {
+                await db.collection('users').doc(uid).update({
+                    expiresAt: firebase.firestore.Timestamp.fromMillis(base + days * 86400000),
+                    active: true
+                });
+                alert("သက်တမ်းတိုးပြီးပါပြီ ✅");
+                loadMasterAccounts();
+            } catch(e) { alert("မအောင်မြင်ပါ။ (" + ((e && e.code) || 'error') + ")"); }
+        };
+
+        const resetBuyerDevice = async (uid) => {
+            const a = masterAccounts[uid]; if (!a) return;
+            if (!confirm((a.username || '') + ' ရဲ့ Device ကို Reset လုပ်မှာ သေချာပါသလား?\nနောက် login ဝင်သော ဖုန်းအသစ်နှင့် ပြန်ချိတ်သွားမည်။')) return;
+            try { await db.collection('users').doc(uid).update({ deviceId: null }); alert("Device Reset ပြီးပါပြီ ✅"); loadMasterAccounts(); }
+            catch(e) { alert("မအောင်မြင်ပါ။ (" + ((e && e.code) || 'error') + ")"); }
         };
 
         const logout = () => {
@@ -887,7 +1081,7 @@
         const deleteAgent = (id) => { if(confirm('Agent ကို ဖျက်မှာ သေချာပါသလား?')) { agents = agents.filter(a => a.id !== id); save(); } };
 
         const showTab = (tab) => {
-            ['entry', 'summary', 'history', 'settings'].forEach(t => {
+            ['entry', 'summary', 'history', 'settings', 'master'].forEach(t => {
                 document.getElementById(t + '-view').classList.add('hidden');
                 const navBtn = document.getElementById('nav-' + t);
                 navBtn.classList.remove('text-indigo-600', 'bg-indigo-50/50');

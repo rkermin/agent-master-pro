@@ -1,12 +1,54 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function profilePath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+    // get()/exists() in rules do not re-evaluate rules, so no recursion.
+    function isMaster() {
+      return signedIn()
+        && exists(profilePath(request.auth.uid))
+        && get(profilePath(request.auth.uid)).data.get('role', '') == 'master';
+    }
+    function accountValid(uid) {
+      let p = get(profilePath(uid)).data;
+      return exists(profilePath(uid))
+        && p.get('active', false) == true
+        && (p.get('expiresAt', null) == null || request.time < p.expiresAt);
+    }
+
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      // Own profile, or Master reading any profile (for the account list)
+      allow read: if signedIn() && (request.auth.uid == uid || isMaster());
+
+      // Only Master creates buyer profiles.
+      // First Master profile is created manually in Firebase Console (bypasses rules).
+      allow create: if isMaster();
+
+      // Master can change anything (active / expiresAt / deviceId reset).
+      // Buyer can ONLY bind deviceId once, when it is still empty.
+      // Buyer cannot change role, active, expiresAt, createdBy, username.
+      allow update: if isMaster()
+        || (signedIn() && request.auth.uid == uid
+            && resource.data.get('deviceId', null) == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceId'])
+            && request.resource.data.deviceId is string
+            && request.resource.data.deviceId.size() > 0);
+
+      // Never delete from app; Master disables (active=false) instead.
+      allow delete: if false;
+
+      // Buyer's own bets/data only. Master has NO access to buyer appData.
+      // Also blocked when account is disabled or expired.
       match /appData/{doc} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read, write: if signedIn() && request.auth.uid == uid && accountValid(uid);
       }
     }
+
     match /{document=**} { allow read, write: if false; }
   }
 }
